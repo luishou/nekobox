@@ -1,6 +1,8 @@
 name: Windows x64 patched build
 'on':
   workflow_dispatch: null
+  push:
+    branches: [hqstarttest-windows]
 permissions:
   contents: read
 jobs:
