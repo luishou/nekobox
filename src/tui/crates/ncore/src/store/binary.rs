@@ -173,7 +173,7 @@ const KNOWN_NAMES: &[&str] = &[
     // DataStore (src/gharqad/dataStore/Configs.cpp)
     "proxy", "direct", "block", "sub_custom_hwid_params", "user_agent2",
     "test_url", "disable_tray", "current_group", "inbound_address",
-    "inbound_socks_port", "random_inbound_port", "log_level", "mux_protocol",
+    "inbound_socks_port", "inbound_http_port", "random_inbound_port", "log_level", "mux_protocol",
     "mux_concurrency", "mux_padding", "download_retries", "download_timeout",
     "mux_default_on", "test_concurrent", "ruleset_json_url", "inbound_username",
     "inbound_password", "core_use_uds", "custom_inbound", "custom_route",

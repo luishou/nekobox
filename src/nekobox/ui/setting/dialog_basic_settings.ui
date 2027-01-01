@@ -157,6 +157,19 @@
             </property>
            </widget>
           </item>
+          <item row="2" column="3">
+           <widget class="QLabel" name="inbound_http_port_l">
+            <property name="text">
+             <string>HTTP</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="4">
+           <widget class="QLineEdit" name="inbound_http_port"/>
+          </item>
           <item row="0" column="4">
            <widget class="QLineEdit" name="inbound_socks_port">
             <property name="sizePolicy">

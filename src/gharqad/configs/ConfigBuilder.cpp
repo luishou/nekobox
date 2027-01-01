@@ -274,6 +274,40 @@ QJsonObject BuildBuiltinXrayConfig(const std::shared_ptr<ProxyEntity> &ent,
   };
   return root;
 }
+
+void AppendProxyInbounds(QJsonArray &inbounds) {
+#ifndef USE_CPP_PROXY_CONFIGURATOR
+  if (!dataStore->proxyInboundEnabled()) return;
+#endif
+  if (!IsValidPort(dataStore->inbound_socks_port)) return;
+
+  QJsonObject inbound{{"tag", "mixed-in"},
+                      {"listen", dataStore->inbound_address},
+                      {"listen_port", dataStore->httpProxyPort()}};
+  if (!dataStore->inbound_username.isEmpty() && !dataStore->inbound_password.isEmpty()) {
+    inbound["users"] = QJsonArray{QJsonObject{
+        {"username", dataStore->inbound_username},
+        {"password", dataStore->inbound_password}}};
+  }
+#ifdef USE_CPP_PROXY_CONFIGURATOR
+  inbound["type"] = "mixed";
+#else
+  inbound["set_system_proxy"] = dataStore->spmode_system_proxy;
+  if (dataStore->separateProxyPorts()) {
+    if (!IsValidPort(dataStore->inbound_http_port) ||
+        dataStore->inbound_http_port == dataStore->inbound_socks_port) return;
+    inbound["type"] = "http";
+    inbounds.append(inbound);
+    inbound.remove("set_system_proxy");
+    inbound["tag"] = "socks-in";
+    inbound["type"] = "socks";
+    inbound["listen_port"] = dataStore->inbound_socks_port;
+  } else {
+    inbound["type"] = (QString)*dataStore->inbound_proxy_type;
+  }
+#endif
+  inbounds.append(inbound);
+}
 } // namespace
 
 QString GetBuiltinXrayPath() {
@@ -773,33 +807,7 @@ BuildConfig(const std::shared_ptr<ProxyEntity> &ent, bool forTest,
       ResolveFullConfigOutboundServersForRuntime(result->coreConfig);
       if (!status->forTest) {
         QJsonArray clientInbounds;
-        if (IsValidPort(dataStore->inbound_socks_port) &&
-            Configs::dataStore->proxyInboundEnabled()) {
-          QJsonObject inboundObj;
-          inboundObj["tag"] = "mixed-in";
-          inboundObj["type"] =
-#ifdef USE_CPP_PROXY_CONFIGURATOR
-              "mixed"
-#else
-              (QString)*Configs::dataStore->inbound_proxy_type;
-#endif
-          inboundObj["listen"] = dataStore->inbound_address;
-          inboundObj["listen_port"] = dataStore->inbound_socks_port;
-          auto &uname = dataStore->inbound_username;
-          auto &upass = dataStore->inbound_password;
-          if (!uname.isEmpty() && !upass.isEmpty()) {
-            QJsonArray users;
-            QJsonObject user;
-            user["username"] = uname;
-            user["password"] = upass;
-            users += user;
-            inboundObj["users"] = users;
-          }
-#ifndef USE_CPP_PROXY_CONFIGURATOR
-          inboundObj["set_system_proxy"] = Configs::dataStore->spmode_system_proxy;
-#endif
-          clientInbounds.append(inboundObj);
-        }
+        AppendProxyInbounds(clientInbounds);
         if (dataStore->spmode_vpn) {
           auto nekoboxTunRules =
               BuildNekoboxTunRulesForFullConfig(status, result->coreConfig);
@@ -1611,6 +1619,7 @@ void BuildOutbound(const std::shared_ptr<ProxyEntity> &ent,
   if (IsBuiltinXrayProfile(ent)) {
     auto &runtime = status->xrayRuntime;
     runtime.reservePort(dataStore->inbound_socks_port);
+    runtime.reservePort(dataStore->httpProxyPort());
     runtime.reservePort(dataStore->dns_server_listen_port);
     runtime.reservePort(dataStore->redirect_listen_port);
     for (const auto &value : status->outbounds) {
@@ -2004,38 +2013,8 @@ void BuildConfigSingBox(const std::shared_ptr<BuildConfigStatus> &status) {
 
 skip_multiple_jobs:
   // Inbounds
-  // mixed-in
-  int proxy_type = Configs::dataStore->inbound_proxy_type->value;
-  if (IsValidPort(dataStore->inbound_socks_port) &&
-      (!status->forTest || blockAll)
-#ifndef USE_CPP_PROXY_CONFIGURATOR
-      && Configs::dataStore->proxyInboundEnabled()
-#endif
-  ) {
-    QJsonObject inboundObj;
-    inboundObj["tag"] = "mixed-in";
-    inboundObj["type"] =
-#ifdef USE_CPP_PROXY_CONFIGURATOR
-        "mixed"
-#else
-        (QString)*Configs::dataStore->inbound_proxy_type;
-#endif
-        inboundObj["listen"] = dataStore->inbound_address;
-    inboundObj["listen_port"] = dataStore->inbound_socks_port;
-    QString &inbound_username = dataStore->inbound_username;
-    QString &inbound_password = dataStore->inbound_password;
-    if (inbound_username != "" && inbound_password != "") {
-      QJsonArray users;
-      QJsonObject user;
-      user["username"] = inbound_username;
-      user["password"] = inbound_password;
-      users += user;
-      inboundObj["users"] = users;
-    }
-#ifndef USE_CPP_PROXY_CONFIGURATOR
-    inboundObj["set_system_proxy"] = Configs::dataStore->spmode_system_proxy;
-#endif
-    status->inbounds += inboundObj;
+  if (!status->forTest || blockAll) {
+    AppendProxyInbounds(status->inbounds);
   }
 
   // tun-in
@@ -2115,17 +2094,21 @@ skip_multiple_jobs:
     }
     routeObj["final"] = outboundIDToString(routeChain->defaultOutboundID);
 
+    QStringList proxyInbounds = {"mixed-in", "tun-in"};
+#ifndef USE_CPP_PROXY_CONFIGURATOR
+    if (dataStore->separateProxyPorts()) proxyInbounds.append("socks-in");
+#endif
     if (!dataStore->routing->domain_strategy.isEmpty()) {
       auto resolveRule = std::make_shared<RouteRule>();
       resolveRule->action = "resolve";
       resolveRule->strategy = dataStore->routing->domain_strategy;
-      resolveRule->inbound = {"mixed-in", "tun-in"};
+      resolveRule->inbound = proxyInbounds;
       routeChain->Rules.prepend(resolveRule);
     }
     if (dataStore->routing->sniffing_mode != SniffingMode::DISABLE) {
       auto sniffRule = std::make_shared<RouteRule>();
       sniffRule->action = "sniff";
-      sniffRule->inbound = {"mixed-in", "tun-in"};
+      sniffRule->inbound = proxyInbounds;
       routeChain->Rules.prepend(sniffRule);
     }
     auto neededOutbounds = routeChain->get_used_outbounds();

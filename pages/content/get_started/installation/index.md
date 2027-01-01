@@ -36,7 +36,7 @@ Linux   | arm32 | GLIBC 2.34 | linux-armhf.AppImage
 
 #### Portable (ZIP)
 
-Extract the ZIP file and run `nekobox.exe`.
+Extract the ZIP file and run `hqstarttest.exe`.
 
 #### Installer (.exe)
 

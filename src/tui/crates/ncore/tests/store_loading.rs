@@ -46,12 +46,15 @@ fn test_write_read_roundtrip() {
     // DataStore
     let ds = ncore::model::DataStore {
         inbound_socks_port: 12345,
+        inbound_http_port: 12346,
         test_latency_url: "http://example.com/".into(),
         ..Default::default()
     };
     ncore::store::save_datastore(&dir, &ds).unwrap();
     let loaded_ds = ncore::store::load_datastore(&dir.join("nekobox.cfg")).unwrap();
     assert_eq!(loaded_ds.inbound_socks_port, 12345);
+    assert_eq!(loaded_ds.inbound_http_port, 12346);
+    assert_eq!(loaded_ds.inbound_proxy_type, ncore::model::INBOUND_SPLIT);
     assert_eq!(loaded_ds.test_latency_url, "http://example.com/");
 
     std::fs::remove_dir_all(&dir).ok();

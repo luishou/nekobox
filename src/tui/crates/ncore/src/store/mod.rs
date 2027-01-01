@@ -162,6 +162,7 @@ pub fn save_datastore(base: &Path, ds: &DataStore) -> anyhow::Result<()> {
     put("current_group", ds.current_group.into());
     put("inbound_proxy_scheme", ds.inbound_proxy_type.into());
     put("inbound_address", ds.inbound_address.clone().into());
+    put("inbound_http_port", ds.inbound_http_port.into());
     put("inbound_socks_port", ds.inbound_socks_port.into());
     put(
         "inbound_username",
@@ -718,6 +719,7 @@ fn apply_datastore(ds: &mut DataStore, records: &[(String, BinValue)]) {
             "core_use_uds" => ds.core_use_uds = b().unwrap_or(ds.core_use_uds),
             "current_group" => ds.current_group = i().unwrap_or(ds.current_group),
             "inbound_address" => ds.inbound_address = s().unwrap_or(ds.inbound_address.clone()),
+            "inbound_http_port" => ds.inbound_http_port = i().unwrap_or(ds.inbound_http_port),
             "inbound_socks_port" => {
                 ds.inbound_socks_port = i().unwrap_or(ds.inbound_socks_port)
             }
@@ -726,6 +728,7 @@ fn apply_datastore(ds: &mut DataStore, records: &[(String, BinValue)]) {
                     BinValue::Str(name) => match name.as_str() {
                         "http" => crate::model::INBOUND_HTTP,
                         "mixed" => crate::model::INBOUND_MIXED,
+                        "http+socks" => crate::model::INBOUND_SPLIT,
                         _ => crate::model::INBOUND_NONE,
                     },
                     _ => i().unwrap_or(ds.inbound_proxy_type),

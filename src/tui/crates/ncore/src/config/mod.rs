@@ -482,18 +482,36 @@ pub fn build_config_with_route(
 
     // --- Inbounds ---
     let mut inbounds: Vec<Value> = Vec::new();
-    if (1..=65535).contains(&ds.inbound_socks_port) && ds.proxy_inbound_enabled() {
+    let split = ds.inbound_proxy_type == crate::model::INBOUND_SPLIT;
+    let mut proxy_tags = vec!["mixed-in", "tun-in"];
+    let valid_port = 1..=65535;
+    if split
+        && (!valid_port.contains(&ds.inbound_http_port)
+            || !valid_port.contains(&ds.inbound_socks_port)
+            || ds.inbound_http_port == ds.inbound_socks_port)
+    {
+        anyhow::bail!("HTTP and SOCKS require distinct valid ports");
+    }
+    if valid_port.contains(&ds.inbound_socks_port) && ds.proxy_inbound_enabled() {
         let mut inbound = json!({
             "tag": "mixed-in",
             "type": ds.inbound_type_name(),
             "listen": ds.inbound_address,
-            "listen_port": ds.inbound_socks_port,
+            "listen_port": ds.http_proxy_port(),
             "set_system_proxy": ds.spmode_system_proxy,
         });
         if let (Some(u), Some(p)) = (&ds.inbound_username, &ds.inbound_password) {
             if !u.is_empty() && !p.is_empty() {
                 inbound["users"] = json!([{ "username": u, "password": p }]);
             }
+        }
+        if split {
+            inbounds.push(inbound.clone());
+            inbound["type"] = json!("socks");
+            inbound["tag"] = json!("socks-in");
+            inbound["listen_port"] = json!(ds.inbound_socks_port);
+            inbound.as_object_mut().unwrap().remove("set_system_proxy");
+            proxy_tags.push("socks-in");
         }
         inbounds.push(inbound);
     }
@@ -532,13 +550,13 @@ pub fn build_config_with_route(
             0,
             json!({
                 "action": "resolve",
-                "inbound": ["mixed-in", "tun-in"],
+                "inbound": proxy_tags,
                 "strategy": ds.domain_strategy,
             }),
         );
     }
     if ds.sniffing_mode != 0 {
-        prelude.insert(0, json!({ "action": "sniff", "inbound": ["mixed-in", "tun-in"] }));
+        prelude.insert(0, json!({ "action": "sniff", "inbound": proxy_tags }));
     }
 
     // --- Outbounds ---
@@ -1287,7 +1305,12 @@ mod tests {
         };
         let config = build_config(&proxy, &ds).unwrap();
         assert_eq!(config["inbounds"][0]["tag"], "mixed-in");
+        assert_eq!(config["inbounds"][0]["type"], "http");
+        assert_eq!(config["inbounds"][0]["listen_port"], 7081);
         assert_eq!(config["inbounds"][0]["set_system_proxy"], true);
+        assert_eq!(config["inbounds"][1]["type"], "socks");
+        assert_eq!(config["inbounds"][1]["listen_port"], 7080);
+        assert!(config["inbounds"][1].get("set_system_proxy").is_none());
 
         ds.spmode_system_proxy = false;
         ds.spmode_vpn = true;
@@ -1298,12 +1321,19 @@ mod tests {
             .iter()
             .filter_map(|i| i["tag"].as_str())
             .collect();
-        assert_eq!(tags, vec!["mixed-in", "tun-in"]);
+        assert_eq!(tags, vec!["mixed-in", "socks-in", "tun-in"]);
         assert_eq!(config["inbounds"][0]["set_system_proxy"], false);
         assert_eq!(config["route"]["auto_detect_interface"], true);
 
-        // No local inbound configured: none is generated.
         ds.spmode_vpn = false;
+        ds.inbound_socks_port = 2080;
+        ds.inbound_proxy_type = crate::model::INBOUND_MIXED;
+        let config = build_config(&proxy, &ds).unwrap();
+        assert_eq!(config["inbounds"].as_array().unwrap().len(), 1);
+        assert_eq!(config["inbounds"][0]["type"], "mixed");
+        assert_eq!(config["inbounds"][0]["listen_port"], 2080);
+
+        // No local inbound configured: none is generated.
         ds.inbound_proxy_type = crate::model::INBOUND_NONE;
         let config = build_config(&proxy, &ds).unwrap();
         assert!(config["inbounds"].as_array().unwrap().is_empty());
@@ -1420,7 +1450,12 @@ mod tests {
             .iter()
             .any(|r| r["server"] == "dns-direct" && r["rule_set"] == json!(["geosite-cn"])));
         // Direct IPs only bypass the TUN with `enable_tun_routing`.
-        let tun = &config["inbounds"][1];
+        let tun = config["inbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|inbound| inbound["tag"] == "tun-in")
+            .unwrap();
         assert!(tun.get("route_exclude_address_set").is_none());
         assert!(!tun["route_exclude_address"]
             .as_array()
@@ -1428,7 +1463,12 @@ mod tests {
             .contains(&json!("198.51.100.0/24")));
         ds.enable_tun_routing = true;
         let config = build_config_with_route(&proxy, &ds, Some(&chain), None).unwrap();
-        let tun = &config["inbounds"][1];
+        let tun = config["inbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|inbound| inbound["tag"] == "tun-in")
+            .unwrap();
         assert_eq!(tun["route_exclude_address_set"], json!(["geoip-cn"]));
         assert!(tun["route_exclude_address"]
             .as_array()

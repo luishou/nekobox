@@ -1296,7 +1296,7 @@ impl App {
             return;
         }
         if mode.is_system_proxy() && !self.datastore.proxy_inbound_enabled() {
-            self.notify("System proxy needs the local inbound (http or mixed) enabled");
+            self.notify("Enable a local HTTP proxy to use the system proxy");
             return;
         }
         self.spmode = mode;
@@ -1880,7 +1880,7 @@ impl App {
                 other => other,
             };
             ncore::sub::FetchProxy {
-                address: format!("{host}:{}", ds.inbound_socks_port),
+                address: format!("{host}:{}", ds.http_proxy_port()),
                 username: ds.inbound_username.clone().unwrap_or_default(),
                 password: ds.inbound_password.clone().unwrap_or_default(),
             }
@@ -2987,9 +2987,10 @@ macro_rules! sdef {
 }
 
 const SETTINGS: &[SettingDef] = &[
-    // 0 = none, 1 = http, 2 = mixed
+    // 0 = none, 1 = http, 2 = mixed, 3 = separate HTTP and SOCKS
     sdef!("inbound_proxy_scheme", int, inbound_proxy_type),
     sdef!("inbound_address", str, inbound_address),
+    sdef!("inbound_http_port", int, inbound_http_port),
     sdef!("inbound_socks_port", int, inbound_socks_port),
     sdef!("test_url", str, test_latency_url),
     sdef!("urltest_timeout_ms", int, url_test_timeout_ms),
@@ -3615,9 +3616,17 @@ fn render_status_bar(frame: &mut Frame<'_>, area: Rect, app: &App) {
     // label_running + label_inbound
     let inbound = if app.spmode.is_tun() {
         format!("Inbound: Tun ({})", app.datastore.tun_address)
+    } else if app.datastore.inbound_proxy_type == ncore::model::INBOUND_SPLIT {
+        format!(
+            "SOCKS {}:{}  HTTP {}",
+            app.datastore.inbound_address,
+            app.datastore.inbound_socks_port,
+            app.datastore.inbound_http_port
+        )
     } else {
         format!(
-            "Inbound: mixed {}:{}",
+            "Inbound: {} {}:{}",
+            app.datastore.inbound_type_name(),
             app.datastore.inbound_address, app.datastore.inbound_socks_port
         )
     };

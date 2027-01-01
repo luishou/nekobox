@@ -682,6 +682,23 @@ static QList<std::shared_ptr<Configs::ProxyEntity>> ChainsOfOtherGroups(int gid)
   return chains;
 }
 
+static void ChooseInboundPorts() {
+  auto &store = *Configs::dataStore;
+  store.inbound_socks_port = MkPort();
+#ifndef USE_CPP_PROXY_CONFIGURATOR
+  if (store.separateProxyPorts()) {
+    for (int attempt = 0; attempt < 10; ++attempt) {
+      const int port = MkPort();
+      if (port != store.inbound_socks_port) {
+        store.inbound_http_port = port;
+        return;
+      }
+    }
+    store.inbound_http_port = store.inbound_socks_port == 7081 ? 7080 : 7081;
+  }
+#endif
+}
+
 void UI_InitMainWindow() { mainwindow = new MainWindow; }
 
 MainWindow::MainWindow(QWidget *parent)
@@ -1007,9 +1024,8 @@ MainWindow::MainWindow(QWidget *parent)
   connect(g_logFlushTimer, &QTimer::timeout, this, [] { flushPendingLogs(); });
   g_logFlushTimer->start();
 
-  // Listen port if random
   if (Configs::dataStore->random_inbound_port) {
-    Configs::dataStore->inbound_socks_port = MkPort();
+    ChooseInboundPorts();
   }
 
   // init HWID data
@@ -2209,7 +2225,7 @@ void MainWindow::dialog_message_impl(const QString &sender,
     }
     if (Configs::dataStore->random_inbound_port){
       if (info.contains("NeedChoosePort")) {
-        Configs::dataStore->inbound_socks_port = MkPort();
+        ChooseInboundPorts();
         if (Configs::dataStore->spmode_system_proxy) {
           set_spmode_system_proxy(false);
           set_spmode_system_proxy(true);
@@ -3016,7 +3032,10 @@ void MainWindow::refresh_status(const QString &traffic_update) {
   auto inbound_txt = QObject::tr("Inbound IP: %1").arg(display_socks);
   #else
   QString inbound_txt;
-  if (Configs::dataStore->proxyInboundEnabled()){
+  if (Configs::dataStore->separateProxyPorts()) {
+    inbound_txt = QString("SOCKS %1  HTTP %2").arg(display_socks,
+        DisplayAddress(Configs::dataStore->inbound_address, Configs::dataStore->inbound_http_port));
+  } else if (Configs::dataStore->proxyInboundEnabled()){
     inbound_txt = QObject::tr("Inbound: %2 %1").arg(display_socks, (QString)*Configs::dataStore->inbound_proxy_type);
   } else {
     inbound_txt = QObject::tr("Inbound: Off");

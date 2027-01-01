@@ -120,6 +120,7 @@ class CronetPackagingTests(unittest.TestCase):
         for folder in ("script", "build", "res/public", "mock-bin", "deployment"):
             (self.root / folder).mkdir(parents=True, exist_ok=True)
         shutil.copy2(SCRIPT, self.root / "script/deploy_windows.sh")
+        shutil.copy2(ROOT / "script/NekoBox-Portable.cmd", self.root / "script")
         shutil.copy2(ROOT / "script/env_deploy.sh", self.root / "script/env_deploy.sh")
         release = (ROOT / "script/xray_release.sh").read_text()
         self.xray_version = re.search(r'XRAY_VERSION="([0-9.]+)"', release)[1]
@@ -127,7 +128,7 @@ class CronetPackagingTests(unittest.TestCase):
         fixture_hash = hashlib.sha256(b"inert archive fixture").hexdigest()
         release = re.sub(r'digest=[0-9a-f]{64}', 'digest=' + fixture_hash, release)
         (self.root / "script/xray_release.sh").write_text(release)
-        for file in ("srslist.json", "build/nekobox.exe", "build/nekobox_core.exe", "build/test.qm", "build/icu-test.dll", "res/languages.txt"):
+        for file in ("srslist.json", "build/hqstarttest.exe", "build/nekobox_core.exe", "build/test.qm", "build/icu-test.dll", "res/languages.txt"):
             (self.root / file).write_text("inert fixture\n")
         for name, body in (("curl", MOCK_CURL), ("7z", MOCK_7Z)):
             file = self.root / "mock-bin" / name
@@ -252,6 +253,9 @@ class CronetPackagingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "libcronet-windows-amd64.dll").read_bytes(), DUMMY_DLL)
         self.assertEqual((self.root / "deployment/nekobox-test-windows64/libcronet.dll").read_bytes(), DUMMY_DLL)
+        package = self.root / "deployment/nekobox-test-windows64"
+        self.assertTrue((package / "hqstarttest.exe").is_file())
+        self.assertIn("hqstarttest.exe", (package / "NekoBox-Portable.cmd").read_text())
         self.assertEqual(len(list(self.root.glob("libcronet-windows-*.dll*"))), 1)
         self.assertIn("https://github.com/SagerNet/cronet-go/releases/download/v1.2.3/libcronet-windows-amd64.dll", self.cronet_requests()[1])
 

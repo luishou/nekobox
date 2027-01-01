@@ -12,7 +12,7 @@ namespace Preset::SingBox {
   inline QStringList QUICCongestionControlAlgorithm = {"bbr", "bbr2", "cubic", "reno", "bbr_standard", "bbr_variant"};
   
 #ifndef USE_CPP_PROXY_CONFIGURATOR
-  inline QStringList SimpleProxyInbounds = {"http", "mixed"};
+  inline QStringList SimpleProxyInbounds = {"http", "mixed", "http+socks"};
 #endif
   inline QStringList VpnImplementation = {"system", "gvisor", "mixed"};
   inline QStringList MieruMultiplexing = {

@@ -875,20 +875,16 @@ bool MainWindow::set_spmode_system_proxy(bool enable, bool save) {
     QString error;
     int inbound_proxy_type = Configs::dataStore->inbound_proxy_type->value;
     bool socks_supported = inbound_proxy_type == 2;
-    if (!socks_supported){
-        if (inbound_proxy_type != 1){
-            enable = false;
-        }
-    }
+    if (!Configs::dataStore->proxyInboundEnabled()) enable = false;
     #endif
     if (enable != Configs::dataStore->spmode_system_proxy) {
         if (enable) {
-            auto socks_port = Configs::dataStore->inbound_socks_port;
             #ifdef USE_CPP_PROXY_CONFIGURATOR
+            auto socks_port = Configs::dataStore->inbound_socks_port;
             SetSystemProxy(socks_port, socks_port, Configs::dataStore->proxy_scheme);
             #else
             error = defaultClient->EnableSystemProxy(Configs::dataStore->inbound_address,
-                socks_port, socks_supported, &isok);
+                Configs::dataStore->httpProxyPort(), socks_supported, &isok);
             #endif
         } else {
             #ifdef USE_CPP_PROXY_CONFIGURATOR

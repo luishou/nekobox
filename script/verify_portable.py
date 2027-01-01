@@ -14,7 +14,7 @@ with zipfile.ZipFile(archive) as package:
         raise SystemExit(f"ZIP CRC check failed: {damaged}")
     names = set(package.namelist())
     required = {
-        "nekobox/nekobox.exe", "nekobox/nekobox_core.exe", "nekobox/xray.exe",
+        "nekobox/hqstarttest.exe", "nekobox/nekobox_core.exe", "nekobox/xray.exe",
         "nekobox/Qt6Core.dll", "nekobox/Qt6Gui.dll", "nekobox/Qt6Widgets.dll",
         "nekobox/platforms/qwindows.dll", "nekobox/libcronet.dll",
         "nekobox/srslist.json", "nekobox/public/languages.txt",
@@ -32,7 +32,7 @@ with zipfile.ZipFile(archive) as package:
             with package.open(name) as binary:
                 if binary.read(2) != b"MZ":
                     raise SystemExit(f"Invalid executable header: {name}")
-    for name in ("nekobox/nekobox.exe", "nekobox/nekobox_core.exe", "nekobox/xray.exe"):
+    for name in ("nekobox/hqstarttest.exe", "nekobox/nekobox_core.exe", "nekobox/xray.exe"):
         with package.open(name) as binary:
             binary.seek(0x3C)
             pe_offset = struct.unpack("<I", binary.read(4))[0]

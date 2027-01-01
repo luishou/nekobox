@@ -3,7 +3,7 @@ set -e
 
 source script/env_deploy.sh
 export CURDIR="$SRC_ROOT"
-nekoray=$EXECUTABLE_NAME
+windows_executable=hqstarttest
 
 if [[ $1 == "x86_64" || -z $1 ]]; then
   ARCH="windows64"
@@ -44,12 +44,12 @@ fi
 cp srslist.json "$DEST/srslist.json"
 
 rel="$BUILD"
-if [[ -f "$BUILD/Release/$nekoray.exe" ]]
+if [[ -f "$BUILD/Release/$windows_executable.exe" ]]
 then
   rel="$BUILD/Release"
 fi
 
-cp "$rel/$nekoray.exe" "$DEST"
+cp "$rel/$windows_executable.exe" "$DEST"
 cp "$SRC_ROOT/script/NekoBox-Portable.cmd" "$DEST/"
 for runtime_dll in "$rel/"*.dll; do
   if [[ -f "$runtime_dll" ]]; then
@@ -139,7 +139,7 @@ echo "Bundled Xray-core verified: ${XRAY_VERSION_OUTPUT}"
 if [[ "$COMPILER" != "MinGW" ]]
 then
 pushd $DEST
-windeployqt "$nekoray.exe" --no-translations --no-system-d3d-compiler --compiler-runtime --no-opengl-sw --verbose 2
+windeployqt "$windows_executable.exe" --no-translations --no-system-d3d-compiler --compiler-runtime --no-opengl-sw --verbose 2
 rm -rf dxcompiler.dll dxil.dll ||:
 popd
 fi

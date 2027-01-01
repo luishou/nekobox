@@ -156,7 +156,9 @@ namespace Configs {
         #ifdef USE_CPP_PROXY_CONFIGURATOR
         QString proxy_scheme = "{ip}:{port}";
         #else
-        std::shared_ptr<SimpleProxyInboundEnum> inbound_proxy_type = std::make_shared<SimpleProxyInboundEnum>(0); 
+        static constexpr int SplitInbound = 3;
+        bool separateProxyPorts() const { return inbound_proxy_type->value == SplitInbound; }
+        std::shared_ptr<SimpleProxyInboundEnum> inbound_proxy_type = std::make_shared<SimpleProxyInboundEnum>(SplitInbound);
         bool proxyInboundEnabled();
         #endif
         std::unique_ptr<Routing> routing;
@@ -247,7 +249,14 @@ namespace Configs {
 
         // Socks & HTTP Inbound
         QString inbound_address = "127.0.0.1";
-        int inbound_socks_port = 2080; // Mixed, actually
+        int inbound_socks_port = 7080;
+        int inbound_http_port = 7081;
+        int httpProxyPort() const {
+#ifndef USE_CPP_PROXY_CONFIGURATOR
+            if (separateProxyPorts()) return inbound_http_port;
+#endif
+            return inbound_socks_port;
+        }
         bool random_inbound_port = false;
         QString custom_inbound = "{\"inbounds\": []}";
 

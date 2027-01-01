@@ -17,6 +17,8 @@ struct DataStore {
     bool spmode_system_proxy = false;
     QString inbound_address = "127.0.0.1";
     int inbound_socks_port = 1080;
+    bool proxyInboundEnabled() const { return selected.value >= 1 && selected.value <= 3; }
+    int httpProxyPort() const { return selected.value == 3 ? 7081 : inbound_socks_port; }
     QString proxy_scheme = "http";
     QStringList remember_spmode;
     int saves = 0;
@@ -129,7 +131,7 @@ void check_calls(bool enabling) {
           transport.disables == (enabling ? 0 : 1), "correct RPC called exactly once");
     if (enabling) {
         check(transport.last_request.address == "127.0.0.1" &&
-              transport.last_request.port == 1080 &&
+              transport.last_request.port == (Configs::storage.selected.value == 3 ? 7081 : 1080) &&
               transport.last_request.support_socks == (Configs::storage.selected.value == 2),
               "inbound arguments forwarded");
     }
@@ -218,7 +220,7 @@ int main() {
           "startup save=false preserves remembered mode despite runtime failure");
     check(logs.size() == 1 && logs.first().contains(transport.service_error),
           "startup failure reports service error once");
-    for (int type : {0, 1, 2}) {
+    for (int type : {0, 1, 2, 3}) {
         reset(false);
         context = "inbound type=" + std::to_string(type);
         Configs::storage.selected.value = type;

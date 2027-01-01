@@ -80,7 +80,7 @@ pub struct DataStore {
     pub spmode_system_proxy: bool,
 
     /// Local proxy inbound (`inbound_proxy_scheme`, `SimpleProxyInboundEnum`):
-    /// 0 = none, 1 = http, 2 = mixed (HTTP + SOCKS).
+    /// 0 = none, 1 = http, 2 = mixed, 3 = separate HTTP and SOCKS.
     #[serde(default = "default_inbound_proxy_type")]
     pub inbound_proxy_type: i32,
 
@@ -91,6 +91,10 @@ pub struct DataStore {
     /// Inbound port (SOCKS/mixed)
     #[serde(default = "default_inbound_port")]
     pub inbound_socks_port: i32,
+
+    /// HTTP port when HTTP and SOCKS listen separately
+    #[serde(default = "default_http_port")]
+    pub inbound_http_port: i32,
 
     /// Inbound username (if auth enabled)
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -434,6 +438,7 @@ pub struct DataStore {
 pub const INBOUND_NONE: i32 = 0;
 pub const INBOUND_HTTP: i32 = 1;
 pub const INBOUND_MIXED: i32 = 2;
+pub const INBOUND_SPLIT: i32 = 3;
 
 /// Valid sing-box domain strategies (`Preset::SingBox::DomainStrategy`);
 /// "" means as is.
@@ -443,12 +448,20 @@ pub const DOMAIN_STRATEGIES: &[&str] =
 impl DataStore {
     /// Whether a local proxy inbound is configured (`proxyInboundEnabled`).
     pub fn proxy_inbound_enabled(&self) -> bool {
-        matches!(self.inbound_proxy_type, INBOUND_HTTP | INBOUND_MIXED)
+        matches!(self.inbound_proxy_type, INBOUND_HTTP | INBOUND_MIXED | INBOUND_SPLIT)
     }
 
-    /// The sing-box type of the local inbound: "http" or "mixed".
+    pub fn http_proxy_port(&self) -> i32 {
+        if self.inbound_proxy_type == INBOUND_SPLIT {
+            self.inbound_http_port
+        } else {
+            self.inbound_socks_port
+        }
+    }
+
+    /// The sing-box type of the HTTP-capable inbound.
     pub fn inbound_type_name(&self) -> &'static str {
-        if self.inbound_proxy_type == INBOUND_HTTP {
+        if matches!(self.inbound_proxy_type, INBOUND_HTTP | INBOUND_SPLIT) {
             "http"
         } else {
             "mixed"
@@ -485,10 +498,9 @@ pub struct TunSplit {
 fn default_core_port() -> i32 { 19810 }
 fn default_core_domain() -> String { "127.0.0.1".into() }
 fn default_inbound_address() -> String { "127.0.0.1".into() }
-fn default_inbound_port() -> i32 { 2080 }
-// The GUI's own default is 0 (no inbound) until the user picks one; a TUI
-// user without a GUI-written config would be left with no proxy at all.
-fn default_inbound_proxy_type() -> i32 { INBOUND_MIXED }
+fn default_inbound_port() -> i32 { 7080 }
+fn default_http_port() -> i32 { 7081 }
+fn default_inbound_proxy_type() -> i32 { INBOUND_SPLIT }
 fn default_remote_dns() -> String { "tls://8.8.8.8".into() }
 fn default_direct_dns() -> String { "localhost".into() }
 fn default_tun_address() -> String { "172.19.0.1/24".into() }
@@ -558,6 +570,7 @@ impl Default for DataStore {
             inbound_proxy_type: default_inbound_proxy_type(),
             inbound_address: default_inbound_address(),
             inbound_socks_port: default_inbound_port(),
+            inbound_http_port: default_http_port(),
             inbound_username: None,
             inbound_password: None,
             random_inbound_port: false,

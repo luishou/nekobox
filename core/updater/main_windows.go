@@ -69,7 +69,7 @@ func main() {
 	}
 	// 2. start
 	os.Chdir(wd)
-	exec.Command("./nekobox.exe", args[2:]...).Start()
+	exec.Command("./hqstarttest.exe", args[2:]...).Start()
 }
 
 func LaunchInstaller(updatePackagePath string, installPath string, version string, chocolatey_source string, winget_install bool, verbose bool, name string) error {

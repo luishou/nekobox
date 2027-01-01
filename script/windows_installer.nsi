@@ -7,7 +7,7 @@
 
 !ifdef EXECUTABLE_NAME
 !else
-	!define EXECUTABLE_NAME nekobox
+	!define EXECUTABLE_NAME hqstarttest
 !endif
 
 !ifdef OUTFILE

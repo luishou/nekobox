@@ -49,7 +49,7 @@ void Configs_network::BuildSession(const QString &url, bool sendHwid, cpr::Sessi
 
         std::string proxy =
             host.toStdString() + ":" +
-            std::to_string(s->inbound_socks_port);
+            std::to_string(s->httpProxyPort());
 
         session.SetProxies({
             {"http", proxy},

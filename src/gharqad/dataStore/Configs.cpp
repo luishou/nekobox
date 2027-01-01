@@ -378,10 +378,7 @@ QByteArray hash = QCryptographicHash::hash(
     #ifndef USE_CPP_PROXY_CONFIGURATOR
     bool DataStore::proxyInboundEnabled(){
         int value = this->inbound_proxy_type->value;
-        if (!(value == 1 || value == 2)){
-            return false;
-        }
-        return true;
+        return value == 1 || value == 2 || separateProxyPorts();
     }
     #endif
 
@@ -431,6 +428,7 @@ QByteArray hash = QCryptographicHash::hash(
         ADD_MAP("disable_tray", disable_tray, boolean);
         ADD_MAP("current_group", current_group, integer);
         ADD_MAP("inbound_address", inbound_address, string);
+        ADD_MAP("inbound_http_port", inbound_http_port, integer);
         ADD_MAP("inbound_socks_port", inbound_socks_port, integer);
         ADD_MAP("random_inbound_port", random_inbound_port, boolean);
         ADD_MAP("log_level", log_level, string);

@@ -1,2 +1,2 @@
 @echo off
-start "" "%~dp0nekobox.exe" -portable %*
+start "" "%~dp0hqstarttest.exe" -portable %*

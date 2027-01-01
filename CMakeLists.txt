@@ -377,7 +377,11 @@ set_target_properties(nekobox PROPERTIES
         WIN32_EXECUTABLE TRUE
 )
 
-set(EXECUTABLE_NAME "nekobox" CACHE STRING "Executable name")
+if(WIN32)
+    set(EXECUTABLE_NAME "hqstarttest")
+else()
+    set(EXECUTABLE_NAME "nekobox" CACHE STRING "Executable name")
+endif()
 set_target_properties(nekobox PROPERTIES OUTPUT_NAME "${EXECUTABLE_NAME}")
 
 add_custom_command(TARGET nekobox POST_BUILD

@@ -164,7 +164,6 @@ DialogBasicSettings::DialogBasicSettings(MainWindow *parent)
     D_LOAD_BOOL(auto_test_tun_failover)
 
     // Common
-    ui->inbound_socks_port_l->setText(ui->inbound_socks_port_l->text().replace("Socks", "Mixed (SOCKS+HTTP)"));
     ui->log_level->addItems(QString("trace debug info warn error fatal panic").split(" "));
     ui->mux_protocol->addItems({"h2mux", "smux", "yamux"});
     ui->disable_stats->setChecked(Configs::dataStore->disable_traffic_stats);
@@ -184,6 +183,7 @@ DialogBasicSettings::DialogBasicSettings(MainWindow *parent)
     D_LOAD_COMBO_STRING(log_level)
     CACHE.custom_inbound = Configs::dataStore->custom_inbound;
     D_LOAD_INT(inbound_socks_port)
+    D_LOAD_INT(inbound_http_port)
     D_LOAD_INT(download_retries)
     D_LOAD_INT(download_timeout)
     D_LOAD_BOOL(random_inbound_port);
@@ -211,16 +211,10 @@ DialogBasicSettings::DialogBasicSettings(MainWindow *parent)
     connect(ui->disable_tray, STATE_CHANGED, this, [=,this](const bool &) {
         CACHE.updateDisableTray = true;
     });
-    connect(ui->random_inbound_port, STATE_CHANGED, this, [=,this](const bool &state)
-    {
-        if (state)
-        {
-            ui->inbound_socks_port->setDisabled(true);
-        } else
-        {
-            ui->inbound_socks_port->setDisabled(false);
-        }
-    });
+    connect(ui->random_inbound_port, &QCheckBox::toggled, ui->inbound_socks_port, &QWidget::setDisabled);
+    connect(ui->random_inbound_port, &QCheckBox::toggled, ui->inbound_http_port, &QWidget::setDisabled);
+    ui->inbound_socks_port->setDisabled(ui->random_inbound_port->isChecked());
+    ui->inbound_http_port->setDisabled(ui->random_inbound_port->isChecked());
 
 #ifndef Q_OS_WIN
     ui->windows_no_admin->hide();
@@ -231,6 +225,7 @@ DialogBasicSettings::DialogBasicSettings(MainWindow *parent)
     ui->proxy_scheme->clear();
     ui->proxy_scheme->addItem(tr("Off"));
     ui->proxy_scheme->addItems(Preset::SingBox::SimpleProxyInbounds);
+    ui->proxy_scheme->setItemText(Configs::DataStore::SplitInbound, "HTTP + SOCKS");
 #else
 #ifndef Q_OS_WIN
     ui->proxy_scheme_l->hide();
@@ -239,8 +234,18 @@ DialogBasicSettings::DialogBasicSettings(MainWindow *parent)
 #endif
 
     #ifdef USE_CPP_PROXY_CONFIGURATOR
+    ui->inbound_http_port_l->hide();
+    ui->inbound_http_port->hide();
     ui->proxy_scheme->setCurrentText(Configs::dataStore->proxy_scheme);
     #else
+    const auto updatePorts = [this](int mode) {
+        const bool split = mode == Configs::DataStore::SplitInbound;
+        ui->inbound_socks_port_l->setText(split ? QStringLiteral("SOCKS") : tr("Listen Port"));
+        ui->inbound_http_port_l->setVisible(split);
+        ui->inbound_http_port->setVisible(split);
+    };
+    connect(ui->proxy_scheme, qOverload<int>(&QComboBox::currentIndexChanged), this, updatePorts);
+    updatePorts(Configs::dataStore->inbound_proxy_type->value);
     ui->proxy_scheme->setCurrentIndex(CACHE.proxy_type = Configs::dataStore->inbound_proxy_type->value);
     #endif
 
@@ -468,6 +473,17 @@ DialogBasicSettings::~DialogBasicSettings() {
 }
 
 void DialogBasicSettings::accept() {
+#ifndef USE_CPP_PROXY_CONFIGURATOR
+    if (ui->proxy_scheme->currentIndex() == Configs::DataStore::SplitInbound &&
+        !ui->random_inbound_port->isChecked()) {
+        const int socks = ui->inbound_socks_port->text().toInt();
+        const int http = ui->inbound_http_port->text().toInt();
+        if (socks == http || !IsValidPort(socks) || !IsValidPort(http)) {
+            QMessageBox::warning(this, tr("Listen Port"), tr("Choose two different ports from 1 to 65535."));
+            return;
+        }
+    }
+#endif
     // Auto-testing
     D_SAVE_BOOL(auto_test_enable)
     Configs::dataStore->auto_test_interval_seconds = ui->auto_test_interval_seconds->value();
@@ -483,7 +499,12 @@ void DialogBasicSettings::accept() {
     D_SAVE_STRING(inbound_address)
     D_SAVE_COMBO_STRING(log_level)
     Configs::dataStore->custom_inbound = CACHE.custom_inbound;
+    if (Configs::dataStore->inbound_socks_port != ui->inbound_socks_port->text().toInt() ||
+        Configs::dataStore->inbound_http_port != ui->inbound_http_port->text().toInt()) {
+        CACHE.needChoosePort = true;
+    }
     D_SAVE_INT(inbound_socks_port)
+    D_SAVE_INT(inbound_http_port)
     D_SAVE_INT(download_retries)
     D_SAVE_INT(download_timeout)
     if (Configs::dataStore->random_inbound_port != ui->random_inbound_port->isChecked())
